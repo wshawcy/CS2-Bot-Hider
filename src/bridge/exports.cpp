@@ -2,6 +2,7 @@
 
 #include "plugin.h"
 #include "fake_client_manager.h"
+#include "features/avatar/avatar_override.h"
 
 #include <cstring>
 
@@ -149,6 +150,30 @@ BH_EXPORT int BH_SetMode(int mode) noexcept
         return Connected() && (mode == 0 || mode == 1) &&
                cs2bh::g_plugin.SetIdentityMode(mode == 1 ? cs2bh::IdentityMode::Bot : cs2bh::IdentityMode::Player);
     });
+}
+
+BH_EXPORT int BH_PublishAvatarOverride(uint64_t steamId, const unsigned char* data, int length) noexcept
+{
+    try
+    {
+        return cs2bh::avatar::PublishSteamIdOverride(steamId, data, length);
+    }
+    catch (...)
+    {
+        return -99;
+    }
+}
+
+BH_EXPORT int BH_ClearAvatarOverride(uint64_t steamId) noexcept
+{
+    try
+    {
+        return cs2bh::avatar::ClearSteamIdOverride(steamId);
+    }
+    catch (...)
+    {
+        return -99;
+    }
 }
 
 BH_EXPORT int BH_SetNameSource(int useBotInfo) noexcept

@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 #include <networkstringtabledefs.h>
@@ -224,6 +225,53 @@ void ProcessOverrides()
         manager.PublishAvatarState(slot, true, steamId);
         BH_LOG_DEBUG("avatar applied slot=%d sid=%llu bytes=%u index=%d", slot, steamId, request.length, index);
     }
+}
+
+namespace {
+constexpr unsigned char kPngSignature[8] = {0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+}
+
+// Publish an avatar for an arbitrary SteamID (platform profile avatars).
+int PublishSteamIdOverride(uint64_t steamId, const unsigned char* data, int length)
+{
+    if (steamId == 0 || data == nullptr || length < 8 || length > 16 * 1024) return -1;
+    if (std::memcmp(data, kPngSignature, sizeof(kPngSignature)) != 0) return -1;
+    if (!g_networkStringTables) return -2;
+    INetworkStringTable* table = g_networkStringTables->FindTable("ServerAvatarOverrides");
+    if (!table) return -2;
+
+    char error[128]{};
+    if (!EnsureReliableAvatarData(error, sizeof(error)))
+    {
+        BH_LOG_WARN("steamid avatar rejected sid=%llu: %s", static_cast<unsigned long long>(steamId), error);
+        return -6;
+    }
+
+    const std::vector<unsigned char> bytes(data, data + length);
+    int index = -1;
+    if (!SetAvatarOverride(table, steamId, bytes, index, error, sizeof(error)))
+    {
+        BH_LOG_WARN("steamid avatar write failed sid=%llu: %s", static_cast<unsigned long long>(steamId), error);
+        return -5;
+    }
+    BH_LOG_DEBUG("steamid avatar published sid=%llu bytes=%d index=%d",
+                 static_cast<unsigned long long>(steamId), length, index);
+    return 1;
+}
+
+// Remove a previously published SteamID avatar.
+int ClearSteamIdOverride(uint64_t steamId)
+{
+    if (steamId == 0 || !g_networkStringTables) return -2;
+    INetworkStringTable* table = g_networkStringTables->FindTable("ServerAvatarOverrides");
+    if (!table) return -2;
+    char error[128]{};
+    if (!ClearAvatarOverride(table, steamId, error, sizeof(error)))
+    {
+        BH_LOG_WARN("steamid avatar clear failed sid=%llu: %s", static_cast<unsigned long long>(steamId), error);
+        return -5;
+    }
+    return 1;
 }
 
 } // namespace cs2bh::avatar

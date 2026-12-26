@@ -87,6 +87,10 @@ internal sealed unsafe class BridgeClient : IBotHiderApi, IDisposable
         internal static extern int SetAvatar(int slot, ulong incarnation, byte* data, int length);
         [DllImport(LibraryName, EntryPoint = "BH_SetMode", CallingConvention = CallingConvention.Cdecl)]
         internal static extern int SetMode(int mode);
+        [DllImport(LibraryName, EntryPoint = "BH_PublishAvatarOverride", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int PublishAvatarOverride(ulong steamId, byte[] data, int length);
+        [DllImport(LibraryName, EntryPoint = "BH_ClearAvatarOverride", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int ClearAvatarOverride(ulong steamId);
         [DllImport(LibraryName, EntryPoint = "BH_SetNameSource", CallingConvention = CallingConvention.Cdecl)]
         internal static extern int SetNameSource(int useBotInfo);
     }
@@ -235,6 +239,47 @@ internal sealed unsafe class BridgeClient : IBotHiderApi, IDisposable
 
     [DllImport("libc", EntryPoint = "open", SetLastError = true)]
     private static extern int OpenLinux(string path, int flags);
+
+    // Publish a platform avatar for a real player's SteamID.
+    public bool TryPublishPlayerAvatar(ulong steamId, string pngPath, out string error)
+    {
+        error = string.Empty;
+        if (steamId == 0)
+        {
+            error = "invalid steamid";
+            return false;
+        }
+        byte[] bytes;
+        try
+        {
+            bytes = ReadAvatar(pngPath);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+        var result = Imports.PublishAvatarOverride(steamId, bytes, bytes.Length);
+        if (result < 0)
+        {
+            error = $"native rc={result}";
+            return false;
+        }
+        return true;
+    }
+
+    // Remove a previously published platform avatar.
+    public bool TryClearPlayerAvatar(ulong steamId, out string error)
+    {
+        error = string.Empty;
+        var result = Imports.ClearAvatarOverride(steamId);
+        if (result < 0)
+        {
+            error = $"native rc={result}";
+            return false;
+        }
+        return true;
+    }
 
     private static byte[] ReadAvatar(string path)
     {

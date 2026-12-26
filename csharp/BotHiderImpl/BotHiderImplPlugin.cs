@@ -22,9 +22,11 @@ public partial class BotHiderImplPlugin : BasePlugin
 
     private BridgeClient? _client;
     private readonly ScoreboardPresentation?[] _presentations = new ScoreboardPresentation?[64];
+    private readonly Dictionary<ulong, DateTime> _playerAvatarStamps = new();
     private Harmony? _harmony;
     private int _presentationGeneration;
     private double _nextPresentationUpdate;
+    private double _nextPlayerAvatarSync;
 
     public override void Load(bool hotReload)
     {
@@ -108,6 +110,7 @@ public partial class BotHiderImplPlugin : BasePlugin
     private void OnMapStart(string mapName)
     {
         ResetAppliedState();
+        _playerAvatarStamps.Clear();
         ApplyManagedSlots();
     }
 
@@ -127,6 +130,45 @@ public partial class BotHiderImplPlugin : BasePlugin
     {
         _client?.FinishAvatarReads(Server.PrintToConsole);
         if (Server.TickedTime >= _nextPresentationUpdate) ApplyManagedSlots();
+        if (Server.TickedTime >= _nextPlayerAvatarSync)
+        {
+            _nextPlayerAvatarSync = Server.TickedTime + 5;
+            SyncPlayerAvatars();
+        }
+    }
+
+    // Apply platform avatars from addons/avatars/players/<steamid>.png.
+    private void SyncPlayerAvatars()
+    {
+        if (_client == null) return;
+        var directory = Path.Combine(Server.GameDirectory, "csgo", "addons", "avatars", "players");
+        if (!Directory.Exists(directory)) return;
+
+        foreach (var player in Utilities.GetPlayers())
+        {
+            if (!player.IsValid || player.IsBot || player.IsHLTV || player.SteamID == 0) continue;
+            var steamId = player.SteamID;
+            var file = Path.Combine(directory, $"{steamId}.png");
+            if (File.Exists(file))
+            {
+                var stamp = File.GetLastWriteTimeUtc(file);
+                if (_playerAvatarStamps.TryGetValue(steamId, out var previous) && previous == stamp) continue;
+                if (_client.TryPublishPlayerAvatar(steamId, file, out var error))
+                {
+                    _playerAvatarStamps[steamId] = stamp;
+                    Server.PrintToConsole($"[BotHider] player avatar applied sid={steamId}");
+                }
+                else
+                {
+                    Server.PrintToConsole($"[BotHider] player avatar rejected sid={steamId}: {error}");
+                }
+            }
+            else if (_playerAvatarStamps.Remove(steamId))
+            {
+                _client.TryClearPlayerAvatar(steamId, out _);
+                Server.PrintToConsole($"[BotHider] player avatar cleared sid={steamId}");
+            }
+        }
     }
 
     // Reapply bot presentation at round start.
