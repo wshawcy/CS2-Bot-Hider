@@ -30,6 +30,9 @@ Settings Load(const char* baseDir)
                     BH_LOG_WARN("identity_mode='%s' invalid: using player", mode.c_str());
             }
 
+            if (config.contains("avatar_only") && config["avatar_only"].is_boolean())
+                settings.avatarOnly = config["avatar_only"].get<bool>();
+
             if (config.contains("fake_ping") && config["fake_ping"].is_object())
             {
                 const auto& fakePing = config["fake_ping"];
@@ -65,6 +68,7 @@ Settings Load(const char* baseDir)
         {
             defaultConfig << "{\n"
                              "    \"identity_mode\": \"player\",\n"
+                             "    \"avatar_only\": false,\n"
                              "    \"commands\": {\n"
                              "        \"require_permissions\": false,\n"
                              "        \"permission\": \"@bothider/admin\"\n"

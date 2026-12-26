@@ -199,6 +199,12 @@ bool HiderPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, size_t maxlen, b
         BH_LOG_WARN("avatars disabled: string tables unavailable");
     }
 
+    if (settings.avatarOnly)
+    {
+        BH_LOG_INFO("avatar-only mode: identity hooks skipped");
+        return true;
+    }
+
     if (!gamedata::Prepare(error, maxlen)) return fail();
 
     g_pCVar = g_icvar;

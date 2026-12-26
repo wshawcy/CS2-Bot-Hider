@@ -3,6 +3,7 @@ namespace cs2bh::config {
 struct Settings
 {
     bool botMode = false;
+    bool avatarOnly = false;
     bool fakePingEnabled = true;
     int fakePingMin = 20;
     int fakePingMax = 90;
