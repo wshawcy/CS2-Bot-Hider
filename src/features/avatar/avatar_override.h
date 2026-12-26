@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 class INetworkStringTableContainer;
 
 namespace cs2bh::avatar {
