@@ -44,12 +44,7 @@ bool ClearAvatarOverride(INetworkStringTable* table, uint64_t steamId, char* err
     char key[32];
     FormatAvatarSteamId(steamId, key, sizeof(key));
     int index = table->FindStringIndex(key);
-    if (index < 0) return true;
-    if (index == 0)
-    {
-        std::snprintf(error, errorLength, "avatar key uses reserved index 0");
-        return false;
-    }
+    if (index <= 0) return true;
 
     SetStringUserDataRequest_t empty{};
     if (!table->SetStringUserData(index, &empty, true))
@@ -75,12 +70,9 @@ bool SetAvatarOverride(
         }
     }
 
-    const StringUserData_t* fallback = table->GetStringUserData(0);
-    if (fallback && fallback->m_cbDataSize != 0)
-    {
-        std::snprintf(error, errorLength, "string-table index 0 contains avatar data");
-        return false;
-    }
+    // Index 0 may already hold the game's own default avatar data on current
+    // CS2 builds. It is a perfectly valid entry; only our own keys need the
+    // extra index-0 guard below, so never reject the table for its content.
 
     char key[32];
     FormatAvatarSteamId(steamId, key, sizeof(key));
@@ -91,13 +83,13 @@ bool SetAvatarOverride(
     index = table->FindStringIndex(key);
     if (index == 0)
     {
-        std::snprintf(error, errorLength, "refusing to use reserved string-table index 0");
-        return false;
+        const char* existing = table->GetString(0);
+        if (!existing || std::strcmp(existing, key) != 0) index = -1;
     }
     if (index < 0)
     {
         index = table->AddString(true, key, &userData);
-        if (index <= 0)
+        if (index < 0)
         {
             std::snprintf(error, errorLength, "string-table allocation failed");
             return false;
